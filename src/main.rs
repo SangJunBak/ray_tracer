@@ -8,9 +8,9 @@ use vec3::Color;
 use crate::ray::Ray;
 use crate::vec3::{Point3, Vec3};
 
-const IMAGE_WIDTH_PX: i32 = 256;
+const IMAGE_WIDTH_PX: i32 = 400;
 
-const IMAGE_RATIO: f32 = 16.0 / 9.0;
+const IMAGE_RATIO: f32 = 9.0 / 16.0;
 
 const IMAGE_HEIGHT_PX: i32 = (IMAGE_RATIO * (IMAGE_WIDTH_PX as f32)) as i32;
 
@@ -20,7 +20,19 @@ const CAM_VIEWPORT_WIDTH_PX: f32 =
 
 const CAM_FOCAL_LENGTH: f64 = 1.0;
 
+fn hit_sphere(center: Point3, radius: f64, ray: &Ray) -> bool {
+    let oc = ray.origin - center;
+    let a = ray.direction.length_squared();
+    let half_b = oc.dot(&ray.direction);
+    let c = oc.length_squared() - radius * radius;
+    let discriminant = half_b * half_b - a * c;
+    discriminant >= 0.0
+}
+
 fn ray_color(ray: &Ray) -> Color {
+    if hit_sphere(Point3::new(0.0, 0.0, -1.0), 0.5, ray) {
+        return Color::new(1.0, 0.0, 0.0);
+    }
     let unit_direction = ray.direction.unit_vector();
     let a = 0.5 * (unit_direction.y() + 1.0);
     (1.0 - a) * Color::new(1.0, 1.0, 1.0) + a * Color::new(0.5, 0.7, 1.0)
