@@ -20,19 +20,72 @@ const CAM_VIEWPORT_WIDTH_PX: f32 =
 
 const CAM_FOCAL_LENGTH: f64 = 1.0;
 
-fn hit_sphere(center: Point3, radius: f64, ray: &Ray) -> bool {
-    let oc = ray.origin - center;
-    let a = ray.direction.length_squared();
-    let half_b = oc.dot(&ray.direction);
-    let c = oc.length_squared() - radius * radius;
-    let discriminant = half_b * half_b - a * c;
-    discriminant >= 0.0
+trait Hittable {
+    fn hit(&self, ray: &Ray, t_min: f64, t_max: f64, hit_record: &mut HitRecord) -> bool;
+}
+
+struct Sphere {
+    center: Point3,
+    radius: f64,
+}
+
+#[derive(Default)]
+struct HitRecord {
+    point: Point3,
+    normal: Vec3,
+    t: f64,
+    front_face: bool,
+}
+
+impl HitRecord {
+    fn set_face_normal(&mut self, ray: &Ray, outward_normal: Vec3) {
+        self.front_face = ray.direction.dot(&outward_normal) < 0.0;
+        self.normal = if self.front_face {
+            outward_normal
+        } else {
+            -outward_normal
+        };
+    }
+}
+
+impl Hittable for Sphere {
+    fn hit(&self, ray: &Ray, t_min: f64, t_max: f64, hit_record: &mut HitRecord) -> bool {
+        let oc = ray.origin - self.center;
+        let a = ray.direction.length_squared();
+        let half_b = oc.dot(&ray.direction);
+        let c = oc.length_squared() - self.radius * self.radius;
+        let discriminant = half_b * half_b - a * c;
+        if discriminant < 0.0 {
+            return false;
+        }
+        let sqrtd = discriminant.sqrt();
+        let root = (-half_b - sqrtd) / a;
+        if root < t_min || root > t_max {
+            return false;
+        }
+        hit_record.t = root;
+        hit_record.point = ray.at(root);
+        let outward_normal = (hit_record.point - self.center) / self.radius;
+        hit_record.set_face_normal(ray, outward_normal);
+        return true;
+    }
 }
 
 fn ray_color(ray: &Ray) -> Color {
-    if hit_sphere(Point3::new(0.0, 0.0, -1.0), 0.5, ray) {
-        return Color::new(1.0, 0.0, 0.0);
+    let sphere = Sphere {
+        center: Point3::new(0.0, 0.0, -1.0),
+        radius: 0.5,
+    };
+    let mut hit_record = HitRecord::default();
+    if sphere.hit(ray, 0.0, f64::INFINITY, &mut hit_record) {
+        return 0.5
+            * Color::new(
+                hit_record.normal.x() + 1.0,
+                hit_record.normal.y() + 1.0,
+                hit_record.normal.z() + 1.0,
+            );
     }
+
     let unit_direction = ray.direction.unit_vector();
     let a = 0.5 * (unit_direction.y() + 1.0);
     (1.0 - a) * Color::new(1.0, 1.0, 1.0) + a * Color::new(0.5, 0.7, 1.0)
