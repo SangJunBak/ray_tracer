@@ -1,7 +1,7 @@
 use crate::color::write_color;
 use crate::interval::Interval;
 use crate::ray::Ray;
-use crate::rtweekend::INFINITY;
+use crate::util::{INFINITY, random_double};
 use crate::vec3::{Color, Point3, Vec3};
 use crate::{HitRecord, Hittable};
 
@@ -16,6 +16,11 @@ pub struct Camera {
     pixel00_loc: Point3,
     pixel_delta_u: Vec3,
     pixel_delta_v: Vec3,
+
+    // Number of samples per pixel.
+    samples_per_pixel: i32,
+    // Inverse of samples per pixel.
+    pixel_samples_scale: f64,
 }
 
 impl Default for Camera {
@@ -28,6 +33,8 @@ impl Default for Camera {
             pixel00_loc: Point3::default(),
             pixel_delta_u: Vec3::default(),
             pixel_delta_v: Vec3::default(),
+            samples_per_pixel: 10,
+            pixel_samples_scale: 1.0 / 10.0, // Color scale factor for a sum of pixel samples
         }
     }
 }
@@ -43,16 +50,20 @@ impl Camera {
         for j in 0..self.image_height {
             eprint!("\rScanlines remaining: {} ", self.image_height - j);
             for i in 0..self.image_width {
-                let pixel_center = self.pixel00_loc
-                    + (i as f64 * self.pixel_delta_u)
-                    + (j as f64 * self.pixel_delta_v);
-                let ray_direction = pixel_center - self.center;
-                let ray = Ray {
-                    origin: self.center,
-                    direction: ray_direction,
-                };
+                let mut pixel_color_sum = Color::new(0.0, 0.0, 0.0);
 
-                let pixel_color = Self::ray_color(&ray, world);
+                for _ in 0..self.samples_per_pixel {
+                    // Get a ray for the pixel.
+                    let ray = self.get_ray(i, j);
+                    // Add the color to the total.
+                    let color = Self::ray_color(&ray, world);
+
+                    pixel_color_sum += color;
+                }
+
+                // Get the average
+                let pixel_color = pixel_color_sum * self.pixel_samples_scale;
+
                 println!("{}", write_color(pixel_color));
             }
         }
@@ -61,6 +72,7 @@ impl Camera {
     }
 
     fn initialize(&mut self) {
+        self.pixel_samples_scale = 1.0 / self.samples_per_pixel as f64;
         self.image_height = ((self.image_width as f64 / self.aspect_ratio) as i32).max(1);
 
         self.center = Point3::new(0.0, 0.0, 0.0);
@@ -82,6 +94,25 @@ impl Camera {
         let viewport_upper_left =
             self.center - Vec3::new(0.0, 0.0, focal_length) - viewport_u / 2.0 - viewport_v / 2.0;
         self.pixel00_loc = viewport_upper_left + 0.5 * (self.pixel_delta_u + self.pixel_delta_v);
+    }
+
+    /// Construct a camera ray originating from the origin and directed at randomly sampled
+    /// point around the pixel location i, j.
+    fn get_ray(&self, i: i32, j: i32) -> Ray {
+        let offset = Self::sample_square();
+        let pixel_center = self.pixel00_loc
+            + ((i as f64 + offset.x()) * self.pixel_delta_u)
+            + ((j as f64 + offset.y()) * self.pixel_delta_v);
+        let ray_direction = pixel_center - self.center;
+        Ray {
+            origin: self.center,
+            direction: ray_direction,
+        }
+    }
+
+    fn sample_square() -> Vec3 {
+        // Returns the vector to a random point in the [-.5,-.5]-[+.5,+.5] unit square.
+        Vec3::new(random_double() - 0.5, random_double() - 0.5, 0.0)
     }
 
     fn ray_color(ray: &Ray, world: &dyn Hittable) -> Color {

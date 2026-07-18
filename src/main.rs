@@ -2,7 +2,7 @@ mod camera;
 mod color;
 mod interval;
 mod ray;
-mod rtweekend;
+mod util;
 mod vec3;
 
 use crate::camera::Camera;

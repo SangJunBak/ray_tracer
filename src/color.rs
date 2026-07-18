@@ -1,3 +1,4 @@
+use crate::interval::Interval;
 use crate::vec3::Color;
 
 pub fn write_color(pixel_color: Color) -> String {
@@ -5,9 +6,10 @@ pub fn write_color(pixel_color: Color) -> String {
     let g = pixel_color.y();
     let b = pixel_color.z();
 
-    let rbyte = (255.999 * r) as i32;
-    let gbyte = (255.999 * g) as i32;
-    let bbyte = (255.999 * b) as i32;
+    let intensity = Interval::new(0.0, 0.999);
+    let r = intensity.clamp(r) * 256.0;
+    let g = intensity.clamp(g) * 256.0;
+    let b = intensity.clamp(b) * 256.0;
 
-    format!("{rbyte} {gbyte} {bbyte}")
+    format!("{} {} {}", r as i32, g as i32, b as i32)
 }
