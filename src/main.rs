@@ -1,12 +1,18 @@
 mod color;
+mod interval;
 mod ray;
+mod rtweekend;
 mod vec3;
 
 use color::write_color;
 use vec3::Color;
 
+use crate::interval::Interval;
 use crate::ray::Ray;
+use crate::rtweekend::INFINITY;
 use crate::vec3::{Point3, Vec3};
+
+use std::rc::Rc;
 
 const IMAGE_WIDTH_PX: i32 = 400;
 
@@ -21,15 +27,16 @@ const CAM_VIEWPORT_WIDTH_PX: f32 =
 const CAM_FOCAL_LENGTH: f64 = 1.0;
 
 trait Hittable {
-    fn hit(&self, ray: &Ray, t_min: f64, t_max: f64, hit_record: &mut HitRecord) -> bool;
+    fn hit(&self, ray: &Ray, ray_t: Interval, hit_record: &mut HitRecord) -> bool;
 }
 
+#[derive(Clone, Copy, Debug, Default)]
 struct Sphere {
     center: Point3,
     radius: f64,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone, Copy, Debug)]
 struct HitRecord {
     point: Point3,
     normal: Vec3,
@@ -49,7 +56,7 @@ impl HitRecord {
 }
 
 impl Hittable for Sphere {
-    fn hit(&self, ray: &Ray, t_min: f64, t_max: f64, hit_record: &mut HitRecord) -> bool {
+    fn hit(&self, ray: &Ray, ray_t: Interval, hit_record: &mut HitRecord) -> bool {
         let oc = ray.origin - self.center;
         let a = ray.direction.length_squared();
         let half_b = oc.dot(&ray.direction);
@@ -59,10 +66,16 @@ impl Hittable for Sphere {
             return false;
         }
         let sqrtd = discriminant.sqrt();
-        let root = (-half_b - sqrtd) / a;
-        if root < t_min || root > t_max {
-            return false;
+
+        // Find the nearest root that lies in the acceptable range.
+        let mut root = (-half_b - sqrtd) / a;
+        if !ray_t.surrounds(root) {
+            root = (-half_b + sqrtd) / a;
+            if !ray_t.surrounds(root) {
+                return false;
+            }
         }
+
         hit_record.t = root;
         hit_record.point = ray.at(root);
         let outward_normal = (hit_record.point - self.center) / self.radius;
@@ -71,13 +84,47 @@ impl Hittable for Sphere {
     }
 }
 
-fn ray_color(ray: &Ray) -> Color {
-    let sphere = Sphere {
-        center: Point3::new(0.0, 0.0, -1.0),
-        radius: 0.5,
-    };
+#[derive(Default)]
+struct HittableList {
+    objects: Vec<Rc<dyn Hittable>>,
+}
+
+impl HittableList {
+    fn add(&mut self, object: Rc<dyn Hittable>) {
+        self.objects.push(object);
+    }
+
+    fn clear(&mut self) {
+        self.objects.clear();
+    }
+
+    /// Returns true if the ray hits any object in the list, false otherwise.
+    /// The hit record is updated with the closest hit record.
+    fn hit(&self, ray: &Ray, ray_t: Interval, hit_record: &mut HitRecord) -> bool {
+        let mut temp_record = HitRecord::default();
+
+        let mut closest_so_far = ray_t.max;
+        let mut has_hit = false;
+
+        for object in &self.objects {
+            if object.hit(
+                ray,
+                Interval::new(ray_t.min, closest_so_far),
+                &mut temp_record,
+            ) {
+                *hit_record = temp_record.clone();
+                closest_so_far = hit_record.t;
+                has_hit = true;
+            }
+        }
+
+        has_hit
+    }
+}
+
+fn ray_color(ray: &Ray, world: &HittableList) -> Color {
     let mut hit_record = HitRecord::default();
-    if sphere.hit(ray, 0.0, f64::INFINITY, &mut hit_record) {
+    if world.hit(ray, Interval::new(0.0, INFINITY), &mut hit_record) {
         return 0.5
             * Color::new(
                 hit_record.normal.x() + 1.0,
@@ -106,6 +153,19 @@ fn main() {
 
     let pixel_00_loc = viewport_upper_left + 0.5 * (pixel_delta_u + pixel_delta_v);
 
+    // World
+    let mut world = HittableList::default();
+    world.add(Rc::new(Sphere {
+        center: Point3::new(0.0, 0.0, -1.0),
+        radius: 0.5,
+    }));
+    world.add(Rc::new(Sphere {
+        center: Point3::new(0.0, -100.5, -1.0),
+        radius: 100.0,
+    }));
+
+    // Render
+
     println!("P3");
     println!("{IMAGE_WIDTH_PX} {IMAGE_HEIGHT_PX}");
     println!("255");
@@ -121,7 +181,7 @@ fn main() {
                 direction: ray_direction,
             };
 
-            let pixel_color = ray_color(&ray);
+            let pixel_color = ray_color(&ray, &world);
 
             println!("{}", write_color(pixel_color));
         }
