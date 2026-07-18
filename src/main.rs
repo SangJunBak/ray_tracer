@@ -113,14 +113,33 @@ impl Hittable for HittableList {
 fn main() {
     // World
     let mut world = HittableList::default();
+    // world.add(Rc::new(Sphere {
+    //     center: Point3::new(0.0, 0.0, -5.0),
+    //     radius: 0.5,
+    // }));
     world.add(Rc::new(Sphere {
-        center: Point3::new(0.0, 0.0, -1.0),
+        center: Point3::new(0.0, 0.0, -3.0),
         radius: 0.5,
     }));
-    world.add(Rc::new(Sphere {
-        center: Point3::new(0.0, -100.5, -1.0),
-        radius: 100.0,
-    }));
+    // world.add(Rc::new(Sphere {
+    //     center: Point3::new(0.0, -100.5, -5.0),
+    //     radius: 100.0,
+    // }));
+
+    // world.add(Rc::new(Sphere {
+    //     center: Point3::new(-40.0, 0.0, -5.0),
+    //     radius: 0.1,
+    // }));
+
+    // world.add(Rc::new(Sphere {
+    //     center: Point3::new(-40.0, 0.0, -3.0),
+    //     radius: 0.05,
+    // }));
+
+    // world.add(Rc::new(Sphere {
+    //     center: Point3::new(-40.0, 0.0, -2.0),
+    //     radius: 0.025,
+    // }));
 
     let mut camera = Camera::default();
     camera.aspect_ratio = 16.0 / 9.0;

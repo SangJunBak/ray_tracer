@@ -1,7 +1,7 @@
 use crate::color::write_color;
 use crate::interval::Interval;
 use crate::ray::Ray;
-use crate::util::{INFINITY, random_double};
+use crate::util::{INFINITY, random_double, random_double_range};
 use crate::vec3::{Color, Point3, Vec3};
 use crate::{HitRecord, Hittable};
 
@@ -110,6 +110,31 @@ impl Camera {
         }
     }
 
+    fn random_unit_vector_in_unit_sphere() -> Vec3 {
+        loop {
+            let v = Vec3::new(
+                random_double_range(-1.0, 1.0),
+                random_double_range(-1.0, 1.0),
+                random_double_range(-1.0, 1.0),
+            );
+            let len_squared = v.length_squared();
+            if len_squared <= 1e-160 || len_squared >= 1.0 {
+                continue;
+            }
+            return v / len_squared.sqrt();
+        }
+    }
+
+    fn random_unit_vector_on_hemisphere(normal: &Vec3) -> Vec3 {
+        let unit_vector = Self::random_unit_vector_in_unit_sphere();
+
+        if unit_vector.dot(normal) < 0.0 {
+            -unit_vector
+        } else {
+            unit_vector
+        }
+    }
+
     fn sample_square() -> Vec3 {
         // Returns the vector to a random point in the [-.5,-.5]-[+.5,+.5] unit square.
         Vec3::new(random_double() - 0.5, random_double() - 0.5, 0.0)
@@ -117,10 +142,19 @@ impl Camera {
 
     fn ray_color(ray: &Ray, world: &dyn Hittable) -> Color {
         let mut rec = HitRecord::default();
+        // Recursively emit rays to the world
         if world.hit(ray, Interval::new(0.0, INFINITY), &mut rec) {
-            return 0.5 * (rec.normal + Color::new(1.0, 1.0, 1.0));
+            let rand_vector = Self::random_unit_vector_on_hemisphere(&rec.normal);
+            let ray = Ray {
+                origin: rec.point,
+                direction: rand_vector,
+            };
+
+            // Multiply by 0.5 to dilute the color after each bounce
+            return 0.5 * Self::ray_color(&ray, world);
         }
 
+        // For the background, we color it with a gradient
         let unit_direction = ray.direction.unit_vector();
         let a = 0.5 * (unit_direction.y() + 1.0);
         (1.0 - a) * Color::new(1.0, 1.0, 1.0) + a * Color::new(0.5, 0.7, 1.0)
