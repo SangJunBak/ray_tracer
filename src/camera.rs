@@ -10,6 +10,8 @@ pub struct Camera {
     pub aspect_ratio: f64,
     /// Rendered image width in pixel count.
     pub image_width: i32,
+    // Max collision recursion depth
+    pub max_collision_recursion_depth: i32,
 
     image_height: i32,
     center: Point3,
@@ -35,6 +37,7 @@ impl Default for Camera {
             pixel_delta_v: Vec3::default(),
             samples_per_pixel: 10,
             pixel_samples_scale: 1.0 / 10.0, // Color scale factor for a sum of pixel samples
+            max_collision_recursion_depth: 10,
         }
     }
 }
@@ -56,7 +59,7 @@ impl Camera {
                     // Get a ray for the pixel.
                     let ray = self.get_ray(i, j);
                     // Add the color to the total.
-                    let color = Self::ray_color(&ray, world);
+                    let color = Self::ray_color(&ray, world, self.max_collision_recursion_depth);
 
                     pixel_color_sum += color;
                 }
@@ -140,23 +143,34 @@ impl Camera {
         Vec3::new(random_double() - 0.5, random_double() - 0.5, 0.0)
     }
 
-    fn ray_color(ray: &Ray, world: &dyn Hittable) -> Color {
-        let mut rec = HitRecord::default();
-        // Recursively emit rays to the world
-        if world.hit(ray, Interval::new(0.0, INFINITY), &mut rec) {
-            let rand_vector = Self::random_unit_vector_on_hemisphere(&rec.normal);
-            let ray = Ray {
-                origin: rec.point,
-                direction: rand_vector,
-            };
+    fn ray_color(ray: &Ray, world: &dyn Hittable, max_recursion_depth: i32) -> Color {
+        fn ray_color_helper(
+            ray: &Ray,
+            world: &dyn Hittable,
+            max_recursion_depth: i32,
+            depth: i32,
+        ) -> Color {
+            let mut rec = HitRecord::default();
+            // Recursively emit rays to the world
+            if depth <= max_recursion_depth
+                && world.hit(ray, Interval::new(0.001, INFINITY), &mut rec)
+            {
+                let rand_vector = Camera::random_unit_vector_on_hemisphere(&rec.normal);
+                let ray = Ray {
+                    origin: rec.point,
+                    direction: rand_vector,
+                };
 
-            // Multiply by 0.5 to dilute the color after each bounce
-            return 0.5 * Self::ray_color(&ray, world);
-        }
+                // Multiply by 0.5 to dilute the color after each bounce
+                return 0.5 * ray_color_helper(&ray, world, max_recursion_depth, depth + 1);
+            }
 
-        // For the background, we color it with a gradient
-        let unit_direction = ray.direction.unit_vector();
-        let a = 0.5 * (unit_direction.y() + 1.0);
-        (1.0 - a) * Color::new(1.0, 1.0, 1.0) + a * Color::new(0.5, 0.7, 1.0)
+            // For the background, we color it with a gradient
+            let unit_direction = ray.direction.unit_vector();
+            let a = 0.5 * (unit_direction.y() + 1.0);
+            (1.0 - a) * Color::new(1.0, 1.0, 1.0) + a * Color::new(0.5, 0.7, 1.0)
+        };
+
+        ray_color_helper(&ray, world, max_recursion_depth, 0)
     }
 }
