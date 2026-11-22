@@ -19,15 +19,35 @@ pub enum Material {
         /// Fractional reflectance, represented as [0, 1] per color.
         albedo: Color,
     },
+    /// Perfect mirror (section 10.4).
+    Metal {
+        /// Fraction of each color channel the mirror reflects, in [0, 1].
+        albedo: Color,
+    },
 }
 
 impl Material {
     /// Returns if the material absorbs it and ScatterOutput otherwise.
-    pub fn scatter(&self, _ray_in: &Ray, rec: &HitRecord) -> Option<ScatterOutput> {
+    pub fn scatter(&self, ray_in: &Ray, rec: &HitRecord) -> Option<ScatterOutput> {
         match *self {
             Material::Lambertian { albedo } => scatter_lambertian(albedo, rec),
+            Material::Metal { albedo } => scatter_metal(albedo, ray_in, rec),
         }
     }
+}
+
+fn scatter_metal(albedo: Color, ray_in: &Ray, rec: &HitRecord) -> Option<ScatterOutput> {
+    // Unlike Lambertian, the outgoing direction is fully determined by the
+    // incoming one: no randomness.
+    let reflected = ray_in.direction.reflect(&rec.normal);
+
+    Some(ScatterOutput {
+        attenuation: albedo,
+        scattered: Ray {
+            origin: rec.point,
+            direction: reflected,
+        },
+    })
 }
 
 fn scatter_lambertian(albedo: Color, rec: &HitRecord) -> Option<ScatterOutput> {

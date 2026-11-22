@@ -130,16 +130,39 @@ fn main() {
     // World
     let mut world = HittableList::default();
 
-    // Gray diffuse material.
-    let gray = Material::Lambertian {
-        albedo: Color::new(0.5, 0.5, 0.5),
+    // Section 10.5 scene: matte ground and center sphere, metal spheres on each side.
+    let material_ground = Material::Lambertian {
+        albedo: Color::new(0.8, 0.8, 0.0),
+    };
+    let material_center = Material::Lambertian {
+        albedo: Color::new(0.1, 0.2, 0.5),
+    };
+    let material_left = Material::Metal {
+        albedo: Color::new(0.8, 0.8, 0.8),
+    };
+    let material_right = Material::Metal {
+        albedo: Color::new(0.8, 0.6, 0.2),
     };
 
-    world.add(Rc::new(Sphere::new(Point3::new(0.0, 0.0, -1.0), 0.5, gray)));
     world.add(Rc::new(Sphere::new(
-        Point3::new(0.0, -100.5, -5.0),
+        Point3::new(0.0, -100.5, -1.0),
         100.0,
-        gray,
+        material_ground,
+    )));
+    world.add(Rc::new(Sphere::new(
+        Point3::new(0.0, 0.0, -1.2),
+        0.5,
+        material_center,
+    )));
+    world.add(Rc::new(Sphere::new(
+        Point3::new(-1.0, 0.0, -1.0),
+        0.5,
+        material_left,
+    )));
+    world.add(Rc::new(Sphere::new(
+        Point3::new(1.0, 0.0, -1.0),
+        0.5,
+        material_right,
     )));
 
     // world.add(Rc::new(Sphere {

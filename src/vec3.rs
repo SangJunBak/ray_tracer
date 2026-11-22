@@ -67,6 +67,15 @@ impl Vec3 {
     }
 
     /// Returns true if the vector is close to zero in all dimensions.
+    /// Mirror-reflects this vector about the surface normal `n` (section 10.4).
+    ///
+    /// `n` must be a unit vector. `-(self · n) n` is the component of `self`
+    /// along the normal, flipped to point outward (`b` in the book's figure);
+    /// adding it twice flips that component.
+    pub fn reflect(&self, n: &Vec3) -> Vec3 {
+        *self - 2.0 * self.dot(n) * *n
+    }
+
     pub fn near_zero(&self) -> bool {
         self.x() < 1e-8 && self.y() < 1e-8 && self.z() < 1e-8
     }

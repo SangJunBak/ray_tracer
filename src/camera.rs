@@ -35,7 +35,7 @@ impl Default for Camera {
             pixel00_loc: Point3::default(),
             pixel_delta_u: Vec3::default(),
             pixel_delta_v: Vec3::default(),
-            samples_per_pixel: 10,
+            samples_per_pixel: 100,
             pixel_samples_scale: 1.0 / 10.0, // Color scale factor for a sum of pixel samples
             max_collision_recursion_depth: 10,
         }
@@ -125,12 +125,16 @@ impl Camera {
             max_recursion_depth: i32,
             depth: i32,
         ) -> Color {
+            // Out of bounces: stop gathering light along this path (section 10.5).
+            // This must not fall through to the sky color below, or paths that
+            // never escape would still pick up full sky light.
+            if depth > max_recursion_depth {
+                return Color::new(0.0, 0.0, 0.0);
+            }
+
             let mut rec = HitRecord::default();
-            // Recursively emit rays to the world
-            if depth <= max_recursion_depth
-                // If the ray hits anything
-                && world.hit(ray, Interval::new(0.001, INFINITY), &mut rec)
-            {
+            // Recursively emit rays to the world if the ray hits anything.
+            if world.hit(ray, Interval::new(0.001, INFINITY), &mut rec) {
                 // The material decides how the incoming ray bounces (or whether it's absorbed).
                 // This shouldn't ever be None.
                 return match rec
