@@ -122,10 +122,10 @@ fn main() {
         radius: 100.0,
     }));
 
-    world.add(Rc::new(Sphere {
-        center: Point3::new(1.2, 0.0, -1.0),
-        radius: 0.5,
-    }));
+    // world.add(Rc::new(Sphere {
+    //     center: Point3::new(1.2, 0.0, -1.0),
+    //     radius: 0.5,
+    // }));
 
     // world.add(Rc::new(Sphere {
     //     center: Point3::new(-40.0, 0.0, -3.0),

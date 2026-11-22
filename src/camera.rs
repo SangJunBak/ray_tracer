@@ -128,16 +128,6 @@ impl Camera {
         }
     }
 
-    fn random_unit_vector_on_hemisphere(normal: &Vec3) -> Vec3 {
-        let unit_vector = Self::random_unit_vector_in_unit_sphere();
-
-        if unit_vector.dot(normal) < 0.0 {
-            -unit_vector
-        } else {
-            unit_vector
-        }
-    }
-
     fn sample_square() -> Vec3 {
         // Returns the vector to a random point in the [-.5,-.5]-[+.5,+.5] unit square.
         Vec3::new(random_double() - 0.5, random_double() - 0.5, 0.0)
@@ -153,23 +143,28 @@ impl Camera {
             let mut rec = HitRecord::default();
             // Recursively emit rays to the world
             if depth <= max_recursion_depth
+                // If the ray hits anything
                 && world.hit(ray, Interval::new(0.001, INFINITY), &mut rec)
             {
-                let rand_vector = Camera::random_unit_vector_on_hemisphere(&rec.normal);
+                // Choose a random unit vector (since a ray needs a unit vector for
+                // direction) then make sure the it's in the direction of the normal.
+                // This is Lambertian Reflection.
+                let unit_vector = Camera::random_unit_vector_in_unit_sphere();
                 let ray = Ray {
                     origin: rec.point,
-                    direction: rand_vector,
+                    direction: unit_vector + rec.normal,
                 };
 
                 // Multiply by 0.5 to dilute the color after each bounce
                 return 0.5 * ray_color_helper(&ray, world, max_recursion_depth, depth + 1);
             }
 
-            // For the background, we color it with a gradient
+            // If it didn't hit anything, we assume it hit the sky
+            // and we model the sky as a linear gradient.
             let unit_direction = ray.direction.unit_vector();
             let a = 0.5 * (unit_direction.y() + 1.0);
             (1.0 - a) * Color::new(1.0, 1.0, 1.0) + a * Color::new(0.5, 0.7, 1.0)
-        };
+        }
 
         ray_color_helper(&ray, world, max_recursion_depth, 0)
     }
