@@ -1,7 +1,7 @@
 use crate::color::write_color;
 use crate::interval::Interval;
 use crate::ray::Ray;
-use crate::util::{INFINITY, random_double, random_double_range};
+use crate::util::{INFINITY, random_double};
 use crate::vec3::{Color, Point3, Vec3};
 use crate::{HitRecord, Hittable};
 
@@ -113,21 +113,6 @@ impl Camera {
         }
     }
 
-    fn random_unit_vector_in_unit_sphere() -> Vec3 {
-        loop {
-            let v = Vec3::new(
-                random_double_range(-1.0, 1.0),
-                random_double_range(-1.0, 1.0),
-                random_double_range(-1.0, 1.0),
-            );
-            let len_squared = v.length_squared();
-            if len_squared <= 1e-160 || len_squared >= 1.0 {
-                continue;
-            }
-            return v / len_squared.sqrt();
-        }
-    }
-
     fn sample_square() -> Vec3 {
         // Returns the vector to a random point in the [-.5,-.5]-[+.5,+.5] unit square.
         Vec3::new(random_double() - 0.5, random_double() - 0.5, 0.0)
@@ -146,17 +131,26 @@ impl Camera {
                 // If the ray hits anything
                 && world.hit(ray, Interval::new(0.001, INFINITY), &mut rec)
             {
-                // Choose a random unit vector (since a ray needs a unit vector for
-                // direction) then make sure the it's in the direction of the normal.
-                // This is Lambertian Reflection.
-                let unit_vector = Camera::random_unit_vector_in_unit_sphere();
-                let ray = Ray {
-                    origin: rec.point,
-                    direction: unit_vector + rec.normal,
+                // The material decides how the incoming ray bounces (or whether it's absorbed).
+                // This shouldn't ever be None.
+                return match rec
+                    .material
+                    .and_then(|material| material.scatter(ray, &rec))
+                {
+                    // Light reaching this point = what survives the bounce (attenuation)
+                    // times the light arriving along the scattered ray.
+                    Some(scatter_output) => {
+                        scatter_output.attenuation
+                            * ray_color_helper(
+                                &scatter_output.scattered,
+                                world,
+                                max_recursion_depth,
+                                depth + 1,
+                            )
+                    }
+                    // Absorbed nothing. No light comes back along this path.
+                    None => Color::new(0.0, 0.0, 0.0),
                 };
-
-                // Multiply by 0.5 to dilute the color after each bounce
-                return 0.5 * ray_color_helper(&ray, world, max_recursion_depth, depth + 1);
             }
 
             // If it didn't hit anything, we assume it hit the sky
@@ -166,6 +160,6 @@ impl Camera {
             (1.0 - a) * Color::new(1.0, 1.0, 1.0) + a * Color::new(0.5, 0.7, 1.0)
         }
 
-        ray_color_helper(&ray, world, max_recursion_depth, 0)
+        ray_color_helper(ray, world, max_recursion_depth, 0)
     }
 }

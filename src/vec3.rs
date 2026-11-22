@@ -1,5 +1,7 @@
 use std::ops::{Add, AddAssign, Div, DivAssign, Index, Mul, MulAssign, Neg, Sub};
 
+use crate::util::random_double_range;
+
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct Vec3 {
     pub e: [f64; 3],
@@ -45,6 +47,28 @@ impl Vec3 {
 
     pub fn unit_vector(&self) -> Vec3 {
         *self / self.length()
+    }
+
+    /// Returns a uniformly random vector on the surface of the unit sphere.
+    pub fn random_unit_vector() -> Vec3 {
+        loop {
+            let v = Vec3::new(
+                random_double_range(-1.0, 1.0),
+                random_double_range(-1.0, 1.0),
+                random_double_range(-1.0, 1.0),
+            );
+            let len_squared = v.length_squared();
+            // Reject points outside the unit ball (keeps directions uniform) and
+            // near-zero points (normalizing them would blow up).
+            if 1e-160 < len_squared && len_squared <= 1.0 {
+                return v / len_squared.sqrt();
+            }
+        }
+    }
+
+    /// Returns true if the vector is close to zero in all dimensions.
+    pub fn near_zero(&self) -> bool {
+        self.x() < 1e-8 && self.y() < 1e-8 && self.z() < 1e-8
     }
 }
 

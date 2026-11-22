@@ -1,14 +1,16 @@
 mod camera;
 mod color;
 mod interval;
+mod material;
 mod ray;
 mod util;
 mod vec3;
 
 use crate::camera::Camera;
 use crate::interval::Interval;
+use crate::material::Material;
 use crate::ray::Ray;
-use crate::vec3::{Point3, Vec3};
+use crate::vec3::{Color, Point3, Vec3};
 
 use std::rc::Rc;
 
@@ -16,10 +18,21 @@ pub trait Hittable {
     fn hit(&self, ray: &Ray, ray_t: Interval, hit_record: &mut HitRecord) -> bool;
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 struct Sphere {
     center: Point3,
     radius: f64,
+    material: Material,
+}
+
+impl Sphere {
+    fn new(center: Point3, radius: f64, material: Material) -> Self {
+        Self {
+            center,
+            radius,
+            material,
+        }
+    }
 }
 
 #[derive(Default, Clone, Copy, Debug)]
@@ -28,6 +41,8 @@ pub struct HitRecord {
     normal: Vec3,
     t: f64,
     front_face: bool,
+    /// Material of the surface that was hit.
+    material: Option<Material>,
 }
 
 impl HitRecord {
@@ -66,7 +81,8 @@ impl Hittable for Sphere {
         hit_record.point = ray.at(root);
         let outward_normal = (hit_record.point - self.center) / self.radius;
         hit_record.set_face_normal(ray, outward_normal);
-        return true;
+        hit_record.material = Some(self.material);
+        true
     }
 }
 
@@ -100,7 +116,7 @@ impl Hittable for HittableList {
                 Interval::new(ray_t.min, closest_so_far),
                 &mut temp_record,
             ) {
-                *hit_record = temp_record.clone();
+                *hit_record = temp_record;
                 closest_so_far = hit_record.t;
                 has_hit = true;
             }
@@ -113,14 +129,18 @@ impl Hittable for HittableList {
 fn main() {
     // World
     let mut world = HittableList::default();
-    world.add(Rc::new(Sphere {
-        center: Point3::new(0.0, 0.0, -1.0),
-        radius: 0.5,
-    }));
-    world.add(Rc::new(Sphere {
-        center: Point3::new(0.0, -100.5, -5.0),
-        radius: 100.0,
-    }));
+
+    // Gray diffuse material.
+    let gray = Material::Lambertian {
+        albedo: Color::new(0.5, 0.5, 0.5),
+    };
+
+    world.add(Rc::new(Sphere::new(Point3::new(0.0, 0.0, -1.0), 0.5, gray)));
+    world.add(Rc::new(Sphere::new(
+        Point3::new(0.0, -100.5, -5.0),
+        100.0,
+        gray,
+    )));
 
     // world.add(Rc::new(Sphere {
     //     center: Point3::new(1.2, 0.0, -1.0),
